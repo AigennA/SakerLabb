@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using System.Net.NetworkInformation;
 using System.Xml;
 using Newtonsoft.Json;
 
@@ -49,21 +49,24 @@ public class ImportService
 
     public string Ping(string host)
     {
-        var process = new Process
+        if (string.IsNullOrWhiteSpace(host) || Uri.CheckHostName(host) == UriHostNameType.Unknown)
         {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = "cmd.exe",
-                Arguments = "/c ping -n 2 " + host,
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            }
-        };
+            return "Ogiltigt värdnamn.";
+        }
 
-        process.Start();
-        var output = process.StandardOutput.ReadToEnd();
-        process.WaitForExit(5000);
-        return output;
+        using var ping = new System.Net.NetworkInformation.Ping();
+
+        try
+        {
+            var reply = ping.Send(host, 5000);
+
+            return reply.Status == IPStatus.Success
+                ? $"Svar från {reply.Address} på {reply.RoundtripTime} ms."
+                : $"Inget svar från {host} ({reply.Status}).";
+        }
+        catch (PingException)
+        {
+            return $"Kunde inte nå {host}.";
+        }
     }
 }
